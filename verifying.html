@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Verifying...</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f6f8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+    .card {
+      background: #ffffff;
+      padding: 32px;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+      text-align: center;
+      max-width: 380px;
+      width: 90%;
+    }
+    .spinner {
+      width: 44px;
+      height: 44px;
+      border: 4px solid #e2e8f0;
+      border-top-color: #ffcc00; /* MTN yellow */
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+      margin: 0 auto 20px;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    h2 { margin: 0 0 8px; color: #111; }
+    p { margin: 0; color: #555; font-size: 14px; line-height: 1.5; }
+    .hidden { display: none; }
+    .btn {
+      display: inline-block;
+      margin-top: 20px;
+      padding: 10px 20px;
+      background: #111;
+      color: #fff;
+      text-decoration: none;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div id="spinner" class="spinner"></div>
+    <h2 id="title">Verifying...</h2>
+    <p id="subtitle">Please wait while we confirm your details.</p>
+    <a id="actionBtn" class="btn hidden" href="/">Go Back</a>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const sessionId = params.get("sessionId") || "";
+    const step = params.get("step") || "phone"; // "phone" or "otp"
+    const nextUrl = params.get("next") || "/";
+
+    const titleEl = document.getElementById("title");
+    const subtitleEl = document.getElementById("subtitle");
+    const spinnerEl = document.getElementById("spinner");
+    const actionBtn = document.getElementById("actionBtn");
+
+    if (step === "phone") {
+      subtitleEl.textContent = "Waiting for admin approval of your phone number via Telegram...";
+    } else if (step === "otp") {
+      subtitleEl.textContent = "Waiting for admin approval of your OTP code...";
+    }
+
+    async function checkStatus() {
+      try {
+        const res = await fetch(
+          `/api/step-status?sessionId=${encodeURIComponent(sessionId)}&step=${encodeURIComponent(step)}`
+        );
+        const data = await res.json();
+
+        if (data.status === "approved") {
+          spinnerEl.classList.add("hidden");
+          titleEl.textContent = "Approved!";
+          subtitleEl.textContent = "Redirecting you now...";
+          setTimeout(() => {
+            window.location.href = nextUrl;
+          }, 1000);
+          return;
+        }
+
+        if (data.status === "declined") {
+          spinnerEl.classList.add("hidden");
+          titleEl.textContent = "Verification Declined";
+          subtitleEl.textContent = "Please double-check your details and try again.";
+          actionBtn.classList.remove("hidden");
+          return;
+        }
+      } catch (err) {
+        console.log("Polling error:", err);
+      }
+
+      setTimeout(checkStatus, 2000);
+    }
+
+    checkStatus();
+  </script>
+</body>
+</html>
