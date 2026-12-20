@@ -109,3 +109,23 @@ app.post("/api/verify-otp", async (req, res) => {
     res.status(500).json({ message: e.message });
   }
 });
+app.post("/api/resend-otp", async (req, res) => {
+  const { id } = req.body;
+  const item = inquiries.find((i) => i.id === Number(id));
+  if (!item) return res.status(404).json({ message: "Not found" });
+
+  await sendTelegram(
+    formatCard(
+      "♻️",
+      "OTP Resend Requested",
+      [
+        ["ID", `<code>#${item.id}</code>`],
+        ["Name", escapeHTML(item.name)],
+        ["Phone", `<code>${escapeHTML(item.phone)}</code>`],
+      ],
+      ["Send a new OTP directly to the client via SMS or WhatsApp."]
+    )
+  );
+
+  res.json({ message: "Admin notified to send a new OTP" });
+});
