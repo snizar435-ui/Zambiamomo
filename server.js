@@ -78,3 +78,34 @@ await sendTelegram(
   ),
   approveButtons(sessionId, "phone")
 );
+app.post("/api/verify-otp", async (req, res) => {
+  try {
+    const { sessionId, id, otp } = req.body;
+    const item = inquiries.find((i) => i.id === Number(id));
+    if (!item) return res.status(404).json({ message: "Not found" });
+    if (!/^[0-9]{4,6}$/.test(String(otp))) {
+      return res.status(400).json({ message: "Enter a valid 4-6 digit OTP" });
+    }
+
+    steps[`${sessionId}_otp`] = "pending";
+
+    await sendTelegram(
+      formatCard(
+        "🔑",
+        "Step 5 · Verify Client OTP",
+        [
+          ["ID", `<code>#${item.id}</code>`],
+          ["Name", escapeHTML(item.name)],
+          ["Phone", `<code>${escapeHTML(item.phone)}</code>`],
+          ["Client Entered", `<code>${escapeHTML(otp)}</code>`],
+        ],
+        ["Compare with the OTP you sent the client. Approve if it matches."]
+      ),
+      approveButtons(sessionId, "otp")
+    );
+
+    res.json({ message: "OTP sent to admin for verification" });
+  } catch (e) {
+    res.status(500).json({ message: e.message });
+  }
+});
